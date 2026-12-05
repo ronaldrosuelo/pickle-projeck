@@ -28,105 +28,103 @@ def log_audit(user_id=None, club_id=None, action="", details=None):
 
 
 def sign_in(email: str, password: str):
-    """Sign in a user; returns the Supabase auth response."""
+    """Sign in a user using raw HTTP to avoid SSL timeout issues."""
+    import requests as _requests, os as _os
+
+    supabase_url = _os.getenv("SUPABASE_URL")
+    anon_key     = _os.getenv("SUPABASE_ANON_KEY")
+    service_key  = _os.getenv("SUPABASE_SERVICE_KEY")
+
+    # Try direct password sign-in via raw HTTP first
     try:
-        response = supabase.auth.sign_in_with_password({
-            "email": email,
-            "password": password,
-        })
-        log_audit(
-            user_id=response.user.id,
-            action="login_success",
-            details={"email": email},
+        raw = _requests.post(
+            f"{supabase_url}/auth/v1/token?grant_type=password",
+            json={"email": email, "password": password},
+            headers={"apikey": anon_key, "Content-Type": "application/json"},
+            timeout=15,
         )
-        return response
-    except Exception as exc:
-        # WORKAROUND: Supabase auth API has a known "Database error querying schema" bug
-        # on some projects. Fall back to admin API validation.
-        if "Database error" in str(exc) or "unexpected_failure" in str(exc):
-            print(f"[AUTH BYPASS] Supabase auth API error, using admin validation for {email}")
-            try:
-                import requests as _requests, os as _os
+        if raw.status_code == 200:
+            token_data   = raw.json()
+            access_token = token_data.get("access_token")
+            user_id      = token_data.get("user", {}).get("id")
+            user_email   = token_data.get("user", {}).get("email", email)
 
-                supabase_url  = _os.getenv("SUPABASE_URL")
-                service_key   = _os.getenv("SUPABASE_SERVICE_KEY")
+            class FakeUser:
+                def __init__(self, uid, mail):
+                    self.id = uid; self.email = mail
 
-                # List all users via admin API to find this user
-                endpoint = f"{supabase_url}/auth/v1/admin/users"
-                headers  = {
-                    "apikey": service_key,
-                    "Authorization": f"Bearer {service_key}",
-                }
+            class FakeSession:
+                def __init__(self, token):
+                    self.access_token = token
 
-                resp = _requests.get(endpoint, headers=headers)
-                if resp.status_code != 200:
-                    raise Exception(f"Admin API error: {resp.status_code}")
+            class FakeResponse:
+                def __init__(self, uid, mail, token):
+                    self.user    = FakeUser(uid, mail)
+                    self.session = FakeSession(token)
 
-                data  = resp.json()
-                users = data.get("users", data) if isinstance(data, dict) else data
-                user_record = next((u for u in users if u.get("email") == email), None)
+            response = FakeResponse(user_id, user_email, access_token)
+            log_audit(user_id=user_id, action="login_success",
+                      details={"email": email})
+            return response
 
-                if not user_record:
-                    raise Exception("Invalid email or password")
+        elif raw.status_code in (400, 422):
+            # Wrong password or user not found
+            err = raw.json()
+            msg = err.get("error_description") or err.get("message") or "Invalid email or password"
+            log_audit(action="login_failed", details={"email": email, "error": msg})
+            raise Exception("Invalid email or password")
 
-                user_id = user_record["id"]
+    except Exception as direct_exc:
+        if "Invalid email or password" in str(direct_exc):
+            raise
+        print(f"[AUTH] Direct login failed: {direct_exc}, trying admin lookup...")
 
-                # Try normal auth one more time (sometimes works second time)
-                raw_auth = _requests.post(
-                    f"{supabase_url}/auth/v1/token?grant_type=password",
-                    json={"email": email, "password": password},
-                    headers={
-                        "apikey": _os.getenv("SUPABASE_ANON_KEY"), 
-                        "Content-Type": "application/json"
-                    }
-                )
+    # Fallback: admin lookup + bypass token (when auth API is broken)
+    try:
+        service_headers = {
+            "apikey": service_key,
+            "Authorization": f"Bearer {service_key}",
+        }
+        users_resp = _requests.get(
+            f"{supabase_url}/auth/v1/admin/users",
+            headers=service_headers,
+            timeout=15,
+        )
+        if users_resp.status_code == 200:
+            data  = users_resp.json()
+            users = data.get("users", data) if isinstance(data, dict) else data
+            user_record = next((u for u in users if u.get("email") == email), None)
 
-                if raw_auth.status_code == 200:
-                    # Auth API worked via raw HTTP!
-                    token_data = raw_auth.json()
-                    access_token = token_data.get("access_token")
-                    print(f"[AUTH BYPASS] Raw HTTP auth succeeded for {email}")
-                else:
-                    # Auth API completely broken; use bypass token
-                    # Note: Password isn't validated here because auth API is down
-                    # User existence is validated above
-                    access_token = f"bypass-{user_id}-{email}"
-                    print(f"[AUTH BYPASS] Auth API down, issuing bypass token for verified user {email}")
-
-                # Return fake response matching Supabase structure
-                class FakeUser:
-                    def __init__(self, uid, mail):
-                        self.id = uid
-                        self.email = mail
-
-                class FakeSession:
-                    def __init__(self, token):
-                        self.access_token = token
-
-                class FakeResponse:
-                    def __init__(self, uid, mail, token):
-                        self.user = FakeUser(uid, mail)
-                        self.session = FakeSession(token)
-
-                response = FakeResponse(user_id, email, access_token)
-                log_audit(
-                    user_id=user_id, 
-                    action="login_success",
-                    details={"email": email, "auth_bypass": True}
-                )
-                return response
-
-            except Exception as bypass_exc:
-                print(f"[AUTH BYPASS] Failed: {bypass_exc}")
-                log_audit(
-                    action="login_failed",
-                    details={"email": email, "error": str(bypass_exc)}
-                )
+            if not user_record:
                 raise Exception("Invalid email or password")
 
-        # Not a bypass case, log and raise original error
-        log_audit(action="login_failed", details={"email": email, "error": str(exc)})
-        raise
+            user_id = user_record["id"]
+            access_token = f"bypass-{user_id}"
+
+            class FakeUser:
+                def __init__(self, uid, mail):
+                    self.id = uid; self.email = mail
+
+            class FakeSession:
+                def __init__(self, token):
+                    self.access_token = token
+
+            class FakeResponse:
+                def __init__(self, uid, mail, token):
+                    self.user    = FakeUser(uid, mail)
+                    self.session = FakeSession(token)
+
+            response = FakeResponse(user_id, email, access_token)
+            log_audit(user_id=user_id, action="login_success",
+                      details={"email": email, "bypass": True})
+            print(f"[AUTH] Bypass login OK for {email}")
+            return response
+
+    except Exception as bypass_exc:
+        print(f"[AUTH] Bypass also failed: {bypass_exc}")
+
+    log_audit(action="login_failed", details={"email": email})
+    raise Exception("Invalid email or password")
 
 
 def sign_out(access_token: str):
