@@ -42,9 +42,23 @@
 
         <div class="form-group">
           <label for="password">Password</label>
-          <input type="password" id="password" name="password"
-                 placeholder="••••••••" required
-                 autocomplete="current-password">
+          <div style="position:relative;">
+            <input type="password" id="password" name="password"
+                   placeholder="••••••••" required
+                   autocomplete="current-password"
+                   style="padding-right: 3rem;">
+            <button type="button" onclick="togglePassword()" id="toggle-btn"
+                    style="
+                      position:absolute; right:0.75rem; top:50%;
+                      transform:translateY(-50%);
+                      background:none; border:none; cursor:pointer;
+                      color:rgba(255,255,255,0.5); font-size:1.1rem;
+                      padding:0.25rem; line-height:1;
+                    "
+                    title="Show/hide password">
+              👁️
+            </button>
+          </div>
         </div>
 
         <div class="form-options">
@@ -64,5 +78,20 @@
 
     </div>
   </div>
+  <script>
+    function togglePassword() {
+      const input = document.getElementById('password');
+      const btn   = document.getElementById('toggle-btn');
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '🙈';
+        btn.title = 'Hide password';
+      } else {
+        input.type = 'password';
+        btn.textContent = '👁️';
+        btn.title = 'Show password';
+      }
+    }
+  </script>
 </body>
 </html>
