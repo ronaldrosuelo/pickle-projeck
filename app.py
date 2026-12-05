@@ -2138,6 +2138,37 @@ def debug_session():
     import json
     return f"<pre>{json.dumps(dict(session), indent=2, default=str)}</pre>"
 
+@app.route('/debug-auth')
+def debug_auth():
+    """Debug route to test Supabase auth directly."""
+    import requests as _req, os as _os
+    url     = _os.getenv("SUPABASE_URL", "NOT SET")
+    anon    = _os.getenv("SUPABASE_ANON_KEY", "NOT SET")
+    service = _os.getenv("SUPABASE_SERVICE_KEY", "NOT SET")
+
+    result = {
+        "SUPABASE_URL": url,
+        "ANON_KEY_SET": anon != "NOT SET",
+        "SERVICE_KEY_SET": service != "NOT SET",
+    }
+
+    # Test raw auth endpoint
+    if url != "NOT SET" and anon != "NOT SET":
+        try:
+            resp = _req.post(
+                f"{url}/auth/v1/token?grant_type=password",
+                json={"email": "picklegrove@gmail.com", "password": "password123"},
+                headers={"apikey": anon, "Content-Type": "application/json"},
+                timeout=10,
+            )
+            result["auth_test_status"] = resp.status_code
+            result["auth_test_response"] = resp.json()
+        except Exception as e:
+            result["auth_test_error"] = str(e)
+
+    import json
+    return f"<pre>{json.dumps(result, indent=2)}</pre>"
+
 @app.route('/reset-password', methods=['GET', 'POST'])
 def reset_password():
     """Password reset request."""
