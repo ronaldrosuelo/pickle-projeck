@@ -138,7 +138,7 @@ label {
 input[type="email"],
 input[type="password"] {
   width: 100%;
-  padding: 0.85rem 1rem;
+  padding: 0.85rem 3rem 0.85rem 1rem;
   border-radius: 12px;
   border: 1px solid var(--glass-border);
   background: rgba(255,255,255,0.08);
@@ -146,6 +146,7 @@ input[type="password"] {
   font-size: 0.95rem;
   font-family: inherit;
   transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
 }
 
 input::placeholder {
