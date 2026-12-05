@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Admin{% endblock %} — Pickle Flow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+  <!-- ColorThief for logo color extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.0/color-thief.umd.js"></script>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <a href="{{ url_for('admin_dashboard') }}" class="sidebar-brand">
+      <span class="ball"></span>
+      Pickle Flow
+    </a>
+
+    <p class="sidebar-label">Management</p>
+    <ul class="sidebar-nav">
+      <li>
+        <a href="{{ url_for('admin_dashboard') }}"
+           class="{% if request.endpoint == 'admin_dashboard' %}active{% endif %}">
+          <span class="sidebar-icon">📊</span> Dashboard
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin_users') }}"
+           class="{% if 'users' in request.endpoint %}active{% endif %}">
+          <span class="sidebar-icon">👤</span> Users
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin_clubs') }}"
+           class="{% if 'clubs' in request.endpoint %}active{% endif %}">
+          <span class="sidebar-icon">🏢</span> Clubs
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin_audit_logs') }}"
+           class="{% if 'audit' in request.endpoint %}active{% endif %}">
+          <span class="sidebar-icon">🔍</span> Audit Logs
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <a href="{{ url_for('logout') }}">
+        <span>🚪</span> Sign Out
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="admin-main">
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-messages">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+</body>
+</html>

@@ -1,0 +1,72 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Users{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">User Management</h1>
+    <p class="page-subtitle">{{ users|length }} total users</p>
+  </div>
+  <a href="{{ url_for('admin_create_user') }}" class="btn btn-primary">
+    ➕ Create User
+  </a>
+</div>
+
+<div class="table-card">
+  <div class="table-header">
+    <h2 class="table-title">All Users</h2>
+  </div>
+  
+  {% if users %}
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Display Name</th>
+          <th>Email</th>
+          <th>Club</th>
+          <th>Role</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+          <tr>
+            <td><strong>{{ user.display_name or 'N/A' }}</strong></td>
+            <td>{{ user.id[:8] }}...</td>
+            <td>
+              {% if user.club_name %}
+                {{ user.club_name }}
+                <span style="color: rgba(255,255,255,0.5); font-size: 0.85rem;">
+                  ({{ user.club_slug }})
+                </span>
+              {% else %}
+                <span style="color: rgba(255,255,255,0.4);">No club</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge badge-{{ user.role }}">
+                {{ user.role|replace('_', ' ')|title }}
+              </span>
+            </td>
+            <td style="color: rgba(255,255,255,0.6); font-size: 0.85rem;">
+              {{ user.created_at[:10] }}
+            </td>
+            <td>
+              <a href="{{ url_for('admin_edit_user', user_id=user.id) }}" class="btn btn-ghost btn-sm">Edit</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon">👥</div>
+      <h3>No users yet</h3>
+      <p>Create your first user to get started.</p>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

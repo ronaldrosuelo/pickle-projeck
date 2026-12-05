@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>📺 Tournament – Live View</title>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  {% if club_theme %}
+  <style>
+    :root {
+      --accent:  {{ club_theme.primary_color }};
+      --accent2: {{ club_theme.secondary_color }};
+      --bg-dark: {{ club_theme.background }};
+      --bg-mid:  color-mix(in srgb, {{ club_theme.background }} 80%, white 20%);
+      --bg-card: color-mix(in srgb, {{ club_theme.background }} 60%, white 40%);
+    }
+  </style>
+  {% else %}
+  <style>
+    :root {
+      --accent:  #7dd3fc;
+      --accent2: #c4b5fd;
+      --bg-dark: #1e1b4b;
+      --bg-mid:  #2d2a5e;
+      --bg-card: #3d3a6e;
+    }
+  </style>
+  {% endif %}
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Barlow', system-ui, sans-serif;
+      background: var(--bg-dark);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Top bar ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 2rem;
+      background: color-mix(in srgb, var(--bg-dark) 90%, black);
+      border-bottom: 2px solid var(--accent);
+      flex-shrink: 0;
+    }
+    .topbar-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .topbar-clock {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.6);
+    }
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #4ade80;
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      animation: pulse 1.5s infinite;
+    }
+
+    /* ── Main layout ── */
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 1rem;
+      padding: 1rem;
+      min-height: 0;
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: 0.5rem;
+    }
+
+    /* ── NOW PLAYING ── */
+    .now-playing {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .match-current {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      flex: 1;
+      flex-wrap: wrap;
+    }
+    .match-team {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      flex: 1;
+      min-width: 0;
+    }
+    .team-name {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: clamp(1.5rem, 4vw, 2.8rem);
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 0.03em;
+      line-height: 1.1;
+      word-break: break-word;
+    }
+    .team-score {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: clamp(2.5rem, 7vw, 5rem);
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .vs-badge {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: clamp(1.2rem, 3vw, 2rem);
+      font-weight: 800;
+      color: rgba(255,255,255,0.3);
+      letter-spacing: 0.1em;
+    }
+    .match-round-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--accent2);
+      text-align: center;
+      letter-spacing: 0.08em;
+    }
+    .no-match {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      color: rgba(255,255,255,0.35);
+      font-style: italic;
+    }
+
+    /* ── UP NEXT ── */
+    .up-next {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .match-upcoming {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .match-upcoming-num {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 1.5rem;
+    }
+    .match-upcoming-teams {
+      flex: 1;
+      font-weight: 600;
+      font-size: clamp(0.85rem, 2vw, 1.05rem);
+    }
+    .match-upcoming-round {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.4);
+      font-weight: 500;
+    }
+
+    /* ── STANDINGS ── */
+    .standings {
+      grid-column: 2;
+      grid-row: 1 / 3;
+      overflow-y: auto;
+    }
+    .standings-bracket-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent2);
+      margin: 0.5rem 0 0.4rem;
+      letter-spacing: 0.05em;
+    }
+    .standings-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: clamp(0.8rem, 1.8vw, 1rem);
+    }
+    .standings-table th {
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.5);
+      padding: 0.3rem 0.5rem;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .standings-table td {
+      padding: 0.45rem 0.5rem;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .standings-table tr:last-child td { border-bottom: none; }
+    .standings-table tr.top-rank td { color: var(--accent); font-weight: 700; }
+    .rank-num {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 1.1em;
+      color: rgba(255,255,255,0.4);
+      width: 2rem;
+    }
+    .team-cell { font-weight: 600; }
+    .stat-cell {
+      text-align: center;
+      color: rgba(255,255,255,0.7);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 1.05em;
+    }
+    .winner-crown::before { content: '🏆 '; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* scrollbar */
+    .standings::-webkit-scrollbar { width: 4px; }
+    .standings::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 4px; }
+    .standings::-webkit-scrollbar-track { background: transparent; }
+
+    /* Empty state */
+    .empty-state {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      flex: 1; gap: 0.5rem;
+      color: rgba(255,255,255,0.3);
+      font-style: italic;
+      text-align: center;
+    }
+    .empty-state .icon { font-size: 3rem; }
+
+    /* Champion banner */
+    .champion-banner {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: var(--bg-dark);
+      border-radius: 12px;
+      padding: 1rem 1.5rem;
+      text-align: center;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: clamp(1.2rem, 3vw, 2rem);
+      letter-spacing: 0.05em;
+      animation: fadeIn 0.5s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="topbar-title">
+    {% if club_theme %}{{ club_theme.name }}{% else %}Pickle Flow{% endif %}
+    — Tournament Live
+  </div>
+  <div class="live-badge">
+    <div class="live-dot"></div>
+    LIVE
+  </div>
+  <div class="topbar-clock" id="clock">00:00</div>
+</div>
+
+<!-- Main grid -->
+<div class="main">
+
+  <!-- NOW PLAYING -->
+  <div class="panel now-playing" id="panel-now">
+    <div class="panel-title">🏓 Now Playing</div>
+    <div id="now-content">
+      <div class="no-match">Waiting for match data…</div>
+    </div>
+  </div>
+
+  <!-- UP NEXT -->
+  <div class="panel up-next" id="panel-next">
+    <div class="panel-title">⏭ Up Next</div>
+    <div id="next-content" style="display:flex;flex-direction:column;gap:0.5rem;">
+      <div class="no-match">No upcoming matches</div>
+    </div>
+  </div>
+
+  <!-- STANDINGS -->
+  <div class="panel standings" id="panel-standings">
+    <div class="panel-title">📊 Standings</div>
+    <div id="standings-content">
+      <div class="empty-state">
+        <div class="icon">📋</div>
+        <div>Waiting for bracket data…</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── Clock ──────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // ── BroadcastChannel ───────────────────────────────────
+  const ch = new BroadcastChannel('tournament_tv');
+
+  // Request current state from tournament page
+  ch.postMessage({ type: 'request_state' });
+
+  ch.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'update') {
+      renderAll(e.data.data);
+    }
+  });
+
+  // Also poll localStorage as fallback (same origin)
+  function pollLocalStorage() {
+    try {
+      const raw = localStorage.getItem('tourn_v2');
+      if (raw) renderAll(JSON.parse(raw));
+    } catch(e) {}
+  }
+  pollLocalStorage();
+  setInterval(pollLocalStorage, 2000);
+
+  // ── Helpers ────────────────────────────────────────────
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, c =>
+      ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  }
+
+  function activeTeamsOf(bracket) {
+    return bracket.teams.map(t => t.trim()).filter(t => t !== '');
+  }
+
+  function getRes(data, key, a, b) {
+    const r = data.bracket[key];
+    if (!r) return null;
+    if (r.t1 === a && r.t2 === b) return { sa: r.s1, sb: r.s2, winner: r.winner };
+    if (r.t1 === b && r.t2 === a) return { sa: r.s2, sb: r.s1, winner: r.winner };
+    return null;
+  }
+
+  function generateRoundRobin(numTeams) {
+    if (numTeams < 2) return [];
+    const teams = Array.from({ length: numTeams }, (_, i) => i);
+    if (teams.length % 2 !== 0) teams.push(-1);
+    const n = teams.length;
+    const rounds = [];
+    for (let r = 0; r < n - 1; r++) {
+      const round = [];
+      for (let i = 0; i < n / 2; i++) {
+        const t1 = teams[i], t2 = teams[n - 1 - i];
+        if (t1 !== -1 && t2 !== -1) round.push({ t1, t2 });
+      }
+      rounds.push(round);
+      teams.splice(1, 0, teams.pop());
+    }
+    return rounds;
+  }
+
+  // ── Derive all matches with status ────────────────────
+  function deriveMatches(data) {
+    const played = [];   // { key, a, b, sa, sb, winner, round, bracketName }
+    const pending = [];  // { key, a, b, round, bracketName }
+
+    data.brackets.forEach((bracket, bi) => {
+      const active = activeTeamsOf(bracket);
+      if (active.length < 2) return;
+      const schedule = generateRoundRobin(active.length);
+      let gameIdx = 0;
+      const standings = active.map(team => ({ team, wins: 0, pf: 0, pa: 0 }));
+
+      schedule.forEach((roundGames, roundIdx) => {
+        roundGames.forEach(game => {
+          const a = active[game.t1], b = active[game.t2];
+          const key = `${bi}_${gameIdx}`;
+          const res = getRes(data, key, a, b);
+          if (res) {
+            played.push({ key, a, b, sa: res.sa, sb: res.sb, winner: res.winner,
+                          round: `Round ${roundIdx + 1}`, bracketName: bracket.name });
+            standings[game.t1].pf += res.sa; standings[game.t1].pa += res.sb;
+            standings[game.t2].pf += res.sb; standings[game.t2].pa += res.sa;
+            if (res.winner === a) standings[game.t1].wins++;
+            else standings[game.t2].wins++;
+          } else {
+            pending.push({ key, a, b, round: `Round ${roundIdx + 1}`, bracketName: bracket.name });
+          }
+          gameIdx++;
+        });
+      });
+    });
+
+    return { played, pending };
+  }
+
+  // ── Derive standings per bracket ──────────────────────
+  function deriveStandings(data) {
+    return data.brackets.map((bracket, bi) => {
+      const active = activeTeamsOf(bracket);
+      if (active.length < 2) return null;
+      const schedule = generateRoundRobin(active.length);
+      const standings = active.map(team => ({ team, wins: 0, losses: 0, pf: 0, pa: 0, played: 0 }));
+      let gameIdx = 0;
+
+      schedule.forEach(roundGames => {
+        roundGames.forEach(game => {
+          const a = active[game.t1], b = active[game.t2];
+          const key = `${bi}_${gameIdx}`;
+          const res = getRes(data, key, a, b);
+          if (res) {
+            standings[game.t1].pf += res.sa; standings[game.t1].pa += res.sb; standings[game.t1].played++;
+            standings[game.t2].pf += res.sb; standings[game.t2].pa += res.sa; standings[game.t2].played++;
+            if (res.winner === a) { standings[game.t1].wins++; standings[game.t2].losses++; }
+            else { standings[game.t2].wins++; standings[game.t1].losses++; }
+          }
+          gameIdx++;
+        });
+      });
+
+      standings.sort((x, y) => (y.wins - x.wins) || ((y.pf - y.pa) - (x.pf - x.pa)) || (y.pf - x.pf));
+      return { name: bracket.name, standings };
+    }).filter(Boolean);
+  }
+
+  // ── Find current active match (FIRST pending = "now playing") ──
+  function findCurrentMatch(pending) {
+    if (!pending.length) return null;
+    return pending[0]; // first unplayed match = currently playing
+  }
+
+  // ── Render all panels ──────────────────────────────────
+  function renderAll(data) {
+    if (!data || !data.brackets) return;
+
+    const { played, pending } = deriveMatches(data);
+    const standingsData = deriveStandings(data);
+
+    // Use manually set nowPlayingList, clean out any finished ones
+    const nowPlayingList = (data.nowPlayingList || []).filter(m => {
+      // Keep only matches that are still pending (no result yet)
+      return pending.some(p => p.key === m.key);
+    });
+
+    // Up Next = pending matches NOT in nowPlayingList
+    const nowKeys = new Set(nowPlayingList.map(m => m.key));
+    const upNext = pending.filter(m => !nowKeys.has(m.key)).slice(0, 6);
+
+    renderNowPlaying(nowPlayingList);
+    renderUpNext(upNext);
+    renderStandings(standingsData, played);
+  }
+
+  function renderNowPlaying(matches) {
+    const el = document.getElementById('now-content');
+    if (!matches || !matches.length) {
+      el.innerHTML = '<div class="no-match">Press ▶ on a match to show it here</div>';
+      return;
+    }
+    el.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(${Math.min(matches.length, 2)},1fr);gap:0.75rem;flex:1;">
+        ${matches.map(match => `
+          <div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;
+               background:rgba(255,255,255,0.05);border-radius:12px;padding:0.75rem;
+               border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);">
+            <div class="match-round-label">${esc(match.bracketName || '')}${match.bracketName && match.roundLabel ? ' · ' : ''}${esc(match.roundLabel || '')}</div>
+            <div class="match-current" style="gap:0.75rem;">
+              <div class="match-team">
+                <div class="team-name" style="font-size:clamp(1.1rem,3vw,2rem);">${esc(match.a)}</div>
+              </div>
+              <div class="vs-badge">VS</div>
+              <div class="match-team">
+                <div class="team-name" style="font-size:clamp(1.1rem,3vw,2rem);">${esc(match.b)}</div>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderUpNext(matches) {
+    const el = document.getElementById('next-content');
+    if (!matches.length) {
+      el.innerHTML = '<div class="no-match">🏆 All matches complete!</div>';
+      return;
+    }
+    el.innerHTML = matches.map((m, i) => `
+      <div class="match-upcoming">
+        <div class="match-upcoming-num">${i + 1}</div>
+        <div class="match-upcoming-teams">${esc(m.a)} <span style="color:rgba(255,255,255,0.4)">vs</span> ${esc(m.b)}</div>
+        <div class="match-upcoming-round">${esc(m.bracketName)} · ${esc(m.round)}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderStandings(standingsData, played) {
+    const el = document.getElementById('standings-content');
+    
+    // Show last completed match at the top
+    let recentHtml = '';
+    if (played && played.length) {
+      const last = played[played.length - 1];
+      recentHtml = `
+        <div style="margin-bottom:0.75rem; padding:0.6rem 0.75rem; border-radius:10px;
+             background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1);">
+          <div style="font-size:0.7rem;letter-spacing:0.1em;color:var(--accent);font-weight:700;
+               text-transform:uppercase;margin-bottom:0.3rem;">✓ Last Result</div>
+          <div style="font-weight:700;font-size:1rem;">
+            <span style="color:var(--accent)">${esc(last.winner)}</span>
+            won vs ${esc(last.winner === last.a ? last.b : last.a)}
+            <span style="color:rgba(255,255,255,0.4);font-size:0.85rem;margin-left:0.5rem;">
+              ${last.sa}–${last.sb}
+            </span>
+          </div>
+          <div style="font-size:0.75rem;color:rgba(255,255,255,0.4);margin-top:0.2rem;">
+            ${esc(last.bracketName)} · ${esc(last.round)}
+          </div>
+        </div>`;
+    }
+
+    if (!standingsData.length) {
+      el.innerHTML = recentHtml + '<div class="empty-state"><div class="icon">📋</div><div>No bracket data yet</div></div>';
+      return;
+    }
+    el.innerHTML = recentHtml + standingsData.map(bracket => `
+      <div class="standings-bracket-title">${esc(bracket.name)}</div>
+      <table class="standings-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Team</th>
+            <th style="text-align:center">W</th>
+            <th style="text-align:center">L</th>
+            <th style="text-align:center">+/-</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bracket.standings.map((s, i) => `
+            <tr class="${i < 2 ? 'top-rank' : ''}">
+              <td class="rank-num">${i + 1}</td>
+              <td class="team-cell">${esc(s.team)}</td>
+              <td class="stat-cell">${s.wins}</td>
+              <td class="stat-cell">${s.losses}</td>
+              <td class="stat-cell">${s.pf - s.pa >= 0 ? '+' : ''}${s.pf - s.pa}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `).join('');
+  }
+</script>
+</body>
+</html>

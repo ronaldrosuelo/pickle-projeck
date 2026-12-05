@@ -1,4 +1,5 @@
 .venv/
+venv/
 __pycache__/
 *.pyc
 *.pyo
@@ -11,3 +12,7 @@ build/
 *.log
 instance/
 .kiro/
+.idea/
+.vscode/
+installer/
+Tournament_Tracker.xlsx

@@ -1,0 +1,105 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Audit Logs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Audit Logs</h1>
+    <p class="page-subtitle">Track all system activity and changes</p>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="table-card" style="margin-bottom: 1.5rem;">
+  <div class="table-header">
+    <h2 class="table-title">Filters</h2>
+  </div>
+  <div style="padding: 1.25rem 1.5rem;">
+    <form method="GET" action="{{ url_for('admin_audit_logs') }}" class="filter-bar">
+      <select name="club_id" class="form-select">
+        <option value="">All Clubs</option>
+        {% for club in clubs %}
+          <option value="{{ club.id }}" {% if selected_club == club.id %}selected{% endif %}>
+            {{ club.name }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <select name="action" class="form-select">
+        <option value="">All Actions</option>
+        <option value="login_success" {% if selected_action == 'login_success' %}selected{% endif %}>Login Success</option>
+        <option value="login_failed" {% if selected_action == 'login_failed' %}selected{% endif %}>Login Failed</option>
+        <option value="password_changed" {% if selected_action == 'password_changed' %}selected{% endif %}>Password Changed</option>
+        <option value="user_created" {% if selected_action == 'user_created' %}selected{% endif %}>User Created</option>
+        <option value="password_reset_by_admin" {% if selected_action == 'password_reset_by_admin' %}selected{% endif %}>Password Reset by Admin</option>
+      </select>
+
+      <button type="submit" class="btn btn-primary">Apply Filters</button>
+      <a href="{{ url_for('admin_audit_logs') }}" class="btn btn-ghost">Clear</a>
+    </form>
+  </div>
+</div>
+
+<!-- Logs Table -->
+<div class="table-card">
+  <div class="table-header">
+    <h2 class="table-title">Activity Log (Last 100 entries)</h2>
+  </div>
+  
+  {% if logs %}
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>User</th>
+          <th>Club</th>
+          <th>Action</th>
+          <th>IP Address</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td style="font-size: 0.85rem; color: rgba(255,255,255,0.7);">
+              {{ log.created_at[:19] }}
+            </td>
+            <td>
+              {% if log.user_display_name %}
+                {{ log.user_display_name }}
+                <div style="font-size: 0.8rem; color: rgba(255,255,255,0.4);">
+                  {{ log.user_id[:8] }}...
+                </div>
+              {% else %}
+                <span style="color: rgba(255,255,255,0.4);">System</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if log.club_name %}
+                {{ log.club_name }}
+              {% else %}
+                <span style="color: rgba(255,255,255,0.3);">—</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge badge-{{ log.action }}">
+                {{ log.action|replace('_', ' ')|title }}
+              </span>
+            </td>
+            <td style="font-size: 0.85rem; color: rgba(255,255,255,0.5);">
+              {{ log.ip_address or 'N/A' }}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon">🔍</div>
+      <h3>No logs found</h3>
+      <p>No activity matches your filters.</p>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

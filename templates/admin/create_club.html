@@ -1,0 +1,389 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Create Club{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Create New Club</h1>
+    <p class="page-subtitle">Add a new pickleball club to the system</p>
+  </div>
+</div>
+
+<div class="form-card">
+  <form method="POST" action="{{ url_for('admin_create_club') }}">
+    <div class="form-section">
+      <h3 class="form-section-title">Basic Information</h3>
+      
+      <div class="form-group">
+        <label for="name" class="form-label">Club Name *</label>
+        <input 
+          type="text" 
+          id="name" 
+          name="name" 
+          class="form-input" 
+          placeholder="e.g., Manila Pickleball Club"
+          required
+          autofocus
+        >
+        <span class="form-hint">The official name of the club</span>
+      </div>
+
+      <div class="form-group">
+        <label for="slug" class="form-label">URL Slug *</label>
+        <input 
+          type="text" 
+          id="slug" 
+          name="slug" 
+          class="form-input" 
+          placeholder="e.g., manila-pb"
+          pattern="[a-z0-9-]+"
+          required
+        >
+        <span class="form-hint">Lowercase letters, numbers, and dashes only. Users will access: /<strong id="slug-preview">your-slug</strong>/app</span>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h3 class="form-section-title">Theme Colors</h3>
+      
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+        <div class="form-group">
+          <label for="primary_color" class="form-label">Primary Color</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <input 
+              type="color" 
+              id="primary_color" 
+              name="primary_color" 
+              value="#7dd3fc"
+              style="width: 60px; height: 40px; border: none; border-radius: 6px; cursor: pointer;"
+            >
+            <input 
+              type="text" 
+              class="form-input" 
+              id="primary_hex"
+              value="#7dd3fc"
+              style="flex: 1;"
+              readonly
+            >
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="secondary_color" class="form-label">Secondary Color</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <input 
+              type="color" 
+              id="secondary_color" 
+              name="secondary_color" 
+              value="#c4b5fd"
+              style="width: 60px; height: 40px; border: none; border-radius: 6px; cursor: pointer;"
+            >
+            <input 
+              type="text" 
+              class="form-input" 
+              id="secondary_hex"
+              value="#c4b5fd"
+              style="flex: 1;"
+              readonly
+            >
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="background" class="form-label">Background Color</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <input 
+              type="color" 
+              id="background" 
+              name="background" 
+              value="#1e1b4b"
+              style="width: 60px; height: 40px; border: none; border-radius: 6px; cursor: pointer;"
+            >
+            <input 
+              type="text" 
+              class="form-input" 
+              id="background_hex"
+              value="#1e1b4b"
+              style="flex: 1;"
+              readonly
+            >
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Club Logo (Optional)</label>
+
+        <div id="logo-preview-wrap" style="margin-bottom:0.75rem;display:none;">
+          <img src="" id="logo-preview-img"
+               style="height:80px;border-radius:10px;border:2px solid rgba(255,255,255,0.15);
+                      object-fit:contain;background:rgba(255,255,255,0.05);padding:6px;">
+          <button type="button" onclick="clearLogo()" style="
+            margin-left:0.75rem;padding:0.3rem 0.8rem;border-radius:6px;
+            background:rgba(220,38,38,0.2);border:1px solid rgba(220,38,38,0.4);
+            color:#fca5a5;cursor:pointer;font-size:0.85rem;">✕ Remove</button>
+        </div>
+
+        <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+          <label style="
+            display:inline-flex;align-items:center;gap:0.5rem;
+            padding:0.65rem 1.25rem;border-radius:8px;cursor:pointer;
+            background:rgba(125,211,252,0.1);border:1.5px dashed rgba(125,211,252,0.4);
+            color:#7dd3fc;font-weight:600;font-size:0.9rem;transition:all 0.2s;
+          " onmouseover="this.style.background='rgba(125,211,252,0.2)'"
+             onmouseout="this.style.background='rgba(125,211,252,0.1)'">
+            📁 Choose Image
+            <input type="file" id="logo-file-input" accept="image/*"
+                   style="display:none;" onchange="previewLogo(this)">
+          </label>
+          <span id="logo-filename" style="color:rgba(255,255,255,0.4);font-size:0.85rem;">
+            No file chosen
+          </span>
+        </div>
+
+        <span class="form-hint">PNG, JPG, SVG — max 2MB. Will be shown in the queueing page and TV view.</span>
+
+        <input type="hidden" id="logo_url" name="logo_url" value="">
+        <input type="hidden" id="logo_file_data" name="logo_file_data" value="">
+        <input type="hidden" id="logo_file_name" name="logo_file_name" value="">
+      </div>
+    </div>
+
+    <!-- Preview -->
+    <div class="form-section">
+      <h3 class="form-section-title">Theme Preview</h3>
+      <div id="theme-preview" style="
+        padding: 2rem;
+        border-radius: 12px;
+        background: var(--preview-bg);
+        border: 2px solid rgba(255,255,255,0.1);
+        text-align: center;
+      ">
+        <div style="
+          display: inline-block;
+          padding: 0.75rem 2rem;
+          background: var(--preview-primary);
+          color: var(--preview-bg);
+          border-radius: 8px;
+          font-weight: 600;
+          margin-bottom: 0.5rem;
+        ">Primary Button</div>
+        <div style="
+          display: inline-block;
+          padding: 0.75rem 2rem;
+          background: var(--preview-secondary);
+          color: var(--preview-bg);
+          border-radius: 8px;
+          font-weight: 600;
+          margin-left: 0.5rem;
+        ">Secondary Button</div>
+        <p style="color: rgba(255,255,255,0.7); margin-top: 1rem;">Background color shown here</p>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" onclick="resetToDefault()" class="btn btn-ghost" style="margin-right: auto;">
+        🔄 Reset to Default
+      </button>
+      <a href="{{ url_for('admin_clubs') }}" class="btn btn-ghost">Cancel</a>
+      <button type="submit" class="btn btn-primary">✓ Create Club</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  // Auto-generate slug from name
+  const nameInput  = document.getElementById('name');
+  const slugInput  = document.getElementById('slug');
+  const slugPreview = document.getElementById('slug-preview');
+
+  nameInput.addEventListener('input', function() {
+    const slug = this.value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    slugInput.value = slug;
+    slugPreview.textContent = slug || 'your-slug';
+  });
+
+  slugInput.addEventListener('input', function() {
+    slugPreview.textContent = this.value || 'your-slug';
+  });
+
+  // Default theme matching landing page
+  const DEFAULT_THEME = {
+    primary:   '#7dd3fc',
+    secondary: '#c4b5fd',
+    background:'#1e1b4b'
+  };
+
+  const primaryColor    = document.getElementById('primary_color');
+  const secondaryColor  = document.getElementById('secondary_color');
+  const backgroundColor = document.getElementById('background');
+  const preview         = document.getElementById('theme-preview');
+  const primaryHex      = document.getElementById('primary_hex');
+  const secondaryHex    = document.getElementById('secondary_hex');
+  const backgroundHex   = document.getElementById('background_hex');
+
+  function updatePreview() {
+    preview.style.setProperty('--preview-primary',   primaryColor.value);
+    preview.style.setProperty('--preview-secondary', secondaryColor.value);
+    preview.style.setProperty('--preview-bg',        backgroundColor.value);
+    primaryHex.value    = primaryColor.value;
+    secondaryHex.value  = secondaryColor.value;
+    backgroundHex.value = backgroundColor.value;
+  }
+
+  function resetToDefault() {
+    primaryColor.value    = DEFAULT_THEME.primary;
+    secondaryColor.value  = DEFAULT_THEME.secondary;
+    backgroundColor.value = DEFAULT_THEME.background;
+    updatePreview();
+  }
+
+  function previewLogo(input) {
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      alert('File too large! Max 2MB.');
+      input.value = '';
+      return;
+    }
+    document.getElementById('logo-filename').textContent = file.name;
+    document.getElementById('logo-file-name').value = file.name;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const data = e.target.result;
+      const img  = document.getElementById('logo-preview-img');
+      const wrap = document.getElementById('logo-preview-wrap');
+      img.src = data;
+      wrap.style.display = 'block';
+      document.getElementById('logo_file_data').value = data;
+      // Auto-extract colors
+      img.onload = () => extractColorsFromLogo(img);
+      if (img.complete) extractColorsFromLogo(img);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function extractColorsFromLogo(img) {
+    try {
+      const thief = new ColorThief();
+      const dominant = thief.getColor(img);
+      const primary = rgbToHex(dominant[0], dominant[1], dominant[2]);
+      const palette = thief.getPalette(img, 6);
+      const secondary = palette[1]
+        ? rgbToHex(palette[1][0], palette[1][1], palette[1][2])
+        : '#c4b5fd';
+      const darkest = palette.reduce((prev, curr) => {
+        const brightness = (c) => 0.299*c[0] + 0.587*c[1] + 0.114*c[2];
+        return brightness(curr) < brightness(prev) ? curr : prev;
+      });
+      const bg = rgbToHex(darkest[0], darkest[1], darkest[2]);
+      primaryColor.value    = primary;
+      secondaryColor.value  = secondary;
+      backgroundColor.value = bg;
+      updatePreview();
+      // Show notice
+      let notice = document.getElementById('color-extract-notice');
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.id = 'color-extract-notice';
+        notice.style.cssText = 'margin-top:0.75rem;padding:0.6rem 1rem;background:rgba(125,211,252,0.1);border:1px solid rgba(125,211,252,0.3);border-radius:8px;color:#7dd3fc;font-size:0.85rem;font-weight:500;';
+        document.getElementById('logo-preview-wrap').after(notice);
+      }
+      notice.textContent = '✨ Colors auto-extracted from logo! You can still adjust them manually.';
+    } catch(e) { console.warn('Color extraction failed:', e); }
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  function clearLogo() {
+    document.getElementById('logo_url').value = '';
+    document.getElementById('logo_file_data').value = '';
+    document.getElementById('logo_file_name').value = '';
+    document.getElementById('logo-preview-wrap').style.display = 'none';
+    document.getElementById('logo-preview-img').src = '';
+    document.getElementById('logo-filename').textContent = 'No file chosen';
+    document.getElementById('logo-file-input').value = '';
+  }
+
+  primaryColor.addEventListener('input',    updatePreview);
+  secondaryColor.addEventListener('input',  updatePreview);
+  backgroundColor.addEventListener('input', updatePreview);
+
+  updatePreview();
+</script>
+
+<style>
+  .form-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 2rem;
+    max-width: 900px;
+  }
+  
+  .form-section {
+    margin-bottom: 2.5rem;
+  }
+  
+  .form-section:last-of-type {
+    margin-bottom: 2rem;
+  }
+  
+  .form-section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 1.25rem;
+    color: rgba(255, 255, 255, 0.95);
+  }
+  
+  .form-group {
+    margin-bottom: 1.5rem;
+  }
+  
+  .form-label {
+    display: block;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+    color: rgba(255, 255, 255, 0.9);
+  }
+  
+  .form-input {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: white;
+    font-size: 0.95rem;
+    transition: all 0.2s;
+  }
+  
+  .form-input:focus {
+    outline: none;
+    border-color: #7dd3fc;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  
+  .form-hint {
+    display: block;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.5);
+    margin-top: 0.4rem;
+  }
+  
+  .form-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+</style>
+
+{% endblock %}

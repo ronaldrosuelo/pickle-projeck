@@ -16,6 +16,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% if club_theme %}
+  <style>
+    :root {
+      --maroon:      {{ club_theme.background }};
+      --maroon-dark: color-mix(in srgb, {{ club_theme.background }} 80%, black);
+      --maroon-mid:  color-mix(in srgb, {{ club_theme.background }} 90%, white);
+      --lime:        {{ club_theme.primary_color }};
+      --lime-dark:   color-mix(in srgb, {{ club_theme.primary_color }} 80%, black);
+      --lime-light:  {{ club_theme.secondary_color }};
+    }
+    body { background-color: color-mix(in srgb, {{ club_theme.background }} 15%, #f5f0eb) !important; }
+    /* Hover states for TV settings buttons */
+    button:not([disabled]):hover {
+      background: color-mix(in srgb, {{ club_theme.primary_color }} 20%, transparent) !important;
+      border-color: {{ club_theme.primary_color }} !important;
+    }
+  </style>
+  {% endif %}
   <style>
     html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 
@@ -1133,6 +1151,17 @@
     // ── Custom Branding Settings ──
     function loadSettings() {
       const settings = JSON.parse(localStorage.getItem('pickleTVSettings') || '{}');
+      // Use club name/logo from server if provided (overrides localStorage)
+      {% if club_theme %}
+      if (!settings.clubName || settings.clubName === 'Pickle Flow') {
+        settings.clubName = '{{ club_theme.name }}';
+      }
+      {% if club_theme.logo_url %}
+      if (!settings.clubLogo) {
+        settings.clubLogo = '{{ club_theme.logo_url }}';
+      }
+      {% endif %}
+      {% endif %}
       document.getElementById('club-name').value = settings.clubName || 'Pickle Flow';
       document.getElementById('club-logo').value = settings.clubLogo || '';
       return settings;

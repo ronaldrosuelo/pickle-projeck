@@ -51,6 +51,7 @@
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; gap: 12px; background: linear-gradient(180deg, var(--dark), var(--dark-3)); border: 1px solid var(--dark-border); border-radius: 22px; padding: 16px 22px; box-shadow: 0 6px 16px rgba(26,39,27,.25); }
     .header h1 { font-family: var(--font-head); font-size: 32px; font-weight: 700; color: var(--cream); display: flex; align-items: center; gap: 12px; letter-spacing: .01em; }
     .header h1::before { content: ""; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--lime-light), var(--lime-dark)); border: 2px solid #b8e07a; }
+    .header-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .back { color: var(--ink); cursor: pointer; font-family: var(--font-head); font-weight: 600; font-size: 18px; padding: 8px 20px; border-radius: 12px; background: var(--btn-bg); border: 1px solid var(--btn-border); box-shadow: 0 3px 6px rgba(0,0,0,.2); }
     .back:hover { background: #f4f6ea; }
 
@@ -102,6 +103,10 @@
     .round.po .match { width: 220px; }
 
     .match { display: flex; flex-direction: column; border: 1px solid var(--dark-border); border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, var(--dark), var(--dark-3)); box-shadow: 0 3px 8px rgba(26,39,27,.25); }
+    .match.now-playing-active { border-color: var(--lime) !important; box-shadow: 0 0 0 2px var(--lime), 0 4px 16px rgba(0,0,0,0.3) !important; }
+    .now-playing-btn { width: 100%; padding: 5px 10px; font-family: var(--font-head); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; cursor: pointer; border: none; border-top: 1px solid var(--dark-border); background: rgba(255,255,255,0.05); color: var(--cream-muted); transition: all 0.15s; }
+    .now-playing-btn:hover { background: color-mix(in srgb, var(--lime) 20%, transparent); color: var(--lime); }
+    .now-playing-btn.active { background: var(--lime); color: var(--lime-ink); font-weight: 800; }
     .match-label { font-family: var(--font-mono); font-size: 10px; color: var(--cream-muted); text-transform: uppercase; letter-spacing: .14em; padding: 7px 12px 0; }
     .team-box { padding: 9px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 38px; gap: 10px; border-left: 4px solid transparent; }
     .team-box + .team-box { border-top: 1px solid var(--dark-border); }
@@ -151,14 +156,57 @@
       .header h1::before { width: 28px; height: 28px; }
     }
   </style>
+  {% if club_theme %}
+  <style>
+    :root {
+      --lime:        {{ club_theme.primary_color }};
+      --lime-light:  color-mix(in srgb, {{ club_theme.primary_color }} 85%, white);
+      --lime-dark:   color-mix(in srgb, {{ club_theme.primary_color }} 80%, black);
+      --lime-ink:    color-mix(in srgb, {{ club_theme.background }} 90%, black);
+      --dark:        {{ club_theme.background }};
+      --dark-2:      color-mix(in srgb, {{ club_theme.background }} 90%, white);
+      --dark-3:      color-mix(in srgb, {{ club_theme.background }} 80%, black);
+      --dark-border: color-mix(in srgb, {{ club_theme.primary_color }} 40%, {{ club_theme.background }});
+      --cream:       color-mix(in srgb, {{ club_theme.primary_color }} 15%, white);
+      --cream-muted: color-mix(in srgb, {{ club_theme.primary_color }} 30%, #a9b79f);
+    }
+    body {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, {{ club_theme.background }} 8%, #e8eedc),
+        color-mix(in srgb, {{ club_theme.background }} 5%, #f1f2dd)
+      ) fixed !important;
+    }
+    .btn-primary, button.btn-primary {
+      background: linear-gradient(180deg, {{ club_theme.primary_color }}, color-mix(in srgb, {{ club_theme.primary_color }} 80%, black)) !important;
+      border-color: color-mix(in srgb, {{ club_theme.primary_color }} 70%, black) !important;
+      color: color-mix(in srgb, {{ club_theme.background }} 95%, black) !important;
+    }
+    .btn-primary:hover {
+      background: color-mix(in srgb, {{ club_theme.primary_color }} 85%, black) !important;
+    }
+    .header h1::before {
+      background: radial-gradient(circle at 35% 35%, color-mix(in srgb, {{ club_theme.primary_color }} 85%, white), {{ club_theme.primary_color }}) !important;
+      border-color: color-mix(in srgb, {{ club_theme.primary_color }} 60%, white) !important;
+    }
+    .btn:not(.btn-primary):hover, .back:hover {
+      background: color-mix(in srgb, {{ club_theme.primary_color }} 15%, #f4f6ea) !important;
+      border-color: {{ club_theme.primary_color }} !important;
+    }
+    .btn-danger, .btn-danger:hover { background: #f5ddd7 !important; color: #9b2c20 !important; }
+  </style>
+  {% endif %}
 </head>
 <body>
 <div class="page">
 
   <div class="header">
     <h1>Tournament Bracket</h1>
-    <button class="btn btn-primary" id="podium-btn" onclick="openPodiumWindow()" style="display:none;">🏆 Show Podium</button>
-    <a class="back" onclick="window.parent.switchTab && window.parent.switchTab('queue')" style="display: none;">← Back</a>
+    <div class="header-buttons">
+      <button class="btn btn-primary" id="podium-btn" onclick="openPodiumWindow()" style="display:none;">🏆 Show Podium</button>
+      <button class="btn" onclick="openTournamentTV()" style="background:#1a1a2e;color:#7dd3fc;border-color:#7dd3fc;">📺 TV View</button>
+      <a class="back" onclick="window.parent.switchTab && window.parent.switchTab('queue')" style="display: none;">← Back</a>
+    </div>
   </div>
 
   <details class="setup" open>
@@ -249,7 +297,62 @@
 
   // ---------- storage ----------
   function load() { try { data = JSON.parse(localStorage.getItem(STORAGE)) || data; } catch (e) {} }
-  function save() { localStorage.setItem(STORAGE, JSON.stringify(data)); }
+  function save() {
+    localStorage.setItem(STORAGE, JSON.stringify(data));
+    // Broadcast to TV view window
+    try { tvChannel.postMessage({ type: 'update', data }); } catch(e) {}
+  }
+
+  // BroadcastChannel so the TV window gets live updates
+  const tvChannel = new BroadcastChannel('tournament_tv');
+
+  // Listen for TV requests (TV window just opened, wants current state)
+  tvChannel.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'request_state') {
+      tvChannel.postMessage({ type: 'update', data });
+    }
+  });
+
+  // Set which match is "Now Playing" — supports multiple simultaneous matches
+  window.setNowPlaying = (key, a, b, roundLabel, bracketName) => {
+    if (!data.nowPlayingList) data.nowPlayingList = [];
+
+    const existing = data.nowPlayingList.findIndex(m => m.key === key);
+    if (existing >= 0) {
+      // Already in list → remove it (toggle off)
+      data.nowPlayingList.splice(existing, 1);
+    } else {
+      // Add to list
+      data.nowPlayingList.push({ key, a, b, roundLabel, bracketName });
+    }
+    save();
+    renderBracket();
+  };
+
+  // Remove finished matches from nowPlayingList after score is entered
+  function cleanNowPlayingList() {
+    if (!data.nowPlayingList || !data.nowPlayingList.length) return;
+    const before = data.nowPlayingList.length;
+    data.nowPlayingList = data.nowPlayingList.filter(m => {
+      const res = getRes(m.key, m.a, m.b);
+      return !res; // keep only unfinished
+    });
+    if (data.nowPlayingList.length !== before) save();
+  }
+
+  function openTournamentTV() {
+    // Pass club_slug via URL if inside iframe
+    const slug = window.location.pathname.split('/')[1] || '';
+    const tvUrl = slug ? `/${slug}/tournament-tv` : '/tournament-tv';
+    const popup = window.open(tvUrl, 'tournament_tv',
+      'width=1280,height=800,resizable=yes,scrollbars=no,toolbar=no,menubar=no'
+    );
+    if (!popup) alert('Pop-up blocked! Please allow pop-ups for this site.');
+    else {
+      // Send state once popup is ready
+      setTimeout(() => tvChannel.postMessage({ type: 'update', data }), 500);
+    }
+  }
 
   // ---------- setup actions ----------
   window.addBracket = () => {
@@ -369,6 +472,12 @@
     const res = getRes(key, a, b);
     const match = document.createElement('div');
     match.className = 'match';
+    match.setAttribute('data-key', key);
+
+    // Highlight if currently set as now playing
+    const isActive = (data.nowPlayingList || []).some(m => m.key === key);
+    if (isActive) match.classList.add('now-playing-active');
+
     if (label) {
       const l = document.createElement('div');
       l.className = 'match-label';
@@ -377,6 +486,23 @@
     }
     match.appendChild(teamBox(a, res?.sa, res?.winner === a, !!res, () => enterScore(key, a, b)));
     match.appendChild(teamBox(b, res?.sb, res?.winner === b, !!res, () => enterScore(key, b, a)));
+
+    // Add "▶ Now Playing" button for unplayed matches
+    if (!res) {
+      const btn = document.createElement('button');
+      btn.className = isActive ? 'now-playing-btn active' : 'now-playing-btn';
+      btn.textContent = isActive ? '▶ Now Playing' : '▶ Set Now Playing';
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const roundEl = btn.closest('.round');
+        const roundTitle = roundEl ? roundEl.querySelector('.round-title')?.textContent : '';
+        const sectionEl = btn.closest('.bracket-section');
+        const sectionTitle = sectionEl ? sectionEl.querySelector('.bracket-section-title')?.textContent : '';
+        setNowPlaying(key, a, b, roundTitle, sectionTitle);
+      };
+      match.appendChild(btn);
+    }
+
     return match;
   }
 
@@ -663,6 +789,7 @@
       winner: currentMatch.t1
     };
 
+    cleanNowPlayingList(); // remove finished match from now playing
     save();
     closeModal();
     renderBracket();

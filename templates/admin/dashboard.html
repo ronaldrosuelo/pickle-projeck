@@ -1,0 +1,78 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Admin Dashboard</h1>
+    <p class="page-subtitle">System overview and recent activity</p>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Users</div>
+    <div class="stat-value">{{ total_users }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Clubs</div>
+    <div class="stat-value">{{ total_clubs }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Audit Log Entries</div>
+    <div class="stat-value">{{ total_logs }}</div>
+  </div>
+</div>
+
+<!-- Recent Password Changes -->
+<div class="table-card">
+  <div class="table-header">
+    <h2 class="table-title">Recent Password Changes</h2>
+    <a href="{{ url_for('admin_audit_logs', action='password_changed') }}" class="btn btn-ghost btn-sm">
+      View All →
+    </a>
+  </div>
+  
+  {% if recent_password_changes %}
+    <ul class="activity-list">
+      {% for log in recent_password_changes %}
+        <li class="activity-item">
+          <span class="activity-dot dot-yellow"></span>
+          <div class="activity-body">
+            <div class="activity-text">
+              <strong>{{ log.user_display_name or 'Unknown' }}</strong>
+              changed their password
+              {% if log.club_name %}in <strong>{{ log.club_name }}</strong>{% endif %}
+            </div>
+            <div class="activity-meta">{{ log.created_at[:19] }}</div>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon">🔐</div>
+      <h3>No recent password changes</h3>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Quick Actions -->
+<div class="page-header">
+  <h2>Quick Actions</h2>
+</div>
+<div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+  <a href="{{ url_for('admin_create_user') }}" class="btn btn-primary">
+    ➕ Create User
+  </a>
+  <a href="{{ url_for('admin_users') }}" class="btn btn-ghost">
+    👤 Manage Users
+  </a>
+  <a href="{{ url_for('admin_clubs') }}" class="btn btn-ghost">
+    🏢 Manage Clubs
+  </a>
+</div>
+
+{% endblock %}

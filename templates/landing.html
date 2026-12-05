@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Real-time pickleball court management for clubs and facilities">
+  <title>Pickle Flow - Court Management Made Simple</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}">
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-wrap">
+      <div class="brand">
+        <span class="ball"></span>
+        <h1>Pickle Flow</h1>
+      </div>
+      <a href="{{ url_for('login') }}" class="btn-primary">Sign In</a>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-content">
+      <h2 class="hero-title">Manage Your Pickleball Courts<br><span class="gradient">Effortlessly</span></h2>
+      <p class="hero-subtitle">Real-time queue management, automated matchmaking, and multi-court coordination in one powerful platform.</p>
+      <div class="hero-actions">
+        <a href="{{ url_for('login') }}" class="btn-large">Get Started</a>
+        <a href="#features" class="btn-ghost">Learn More</a>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="app-preview">
+        <div class="preview-header">
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+        </div>
+        <div class="preview-content">
+          <div class="preview-queue">
+            <div class="queue-item"></div>
+            <div class="queue-item"></div>
+            <div class="queue-item"></div>
+          </div>
+          <div class="preview-courts">
+            <div class="court-card"></div>
+            <div class="court-card"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section class="features" id="features">
+    <div class="wrap">
+      <h2 class="section-title">Everything You Need</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🎯</div>
+          <h3>Smart Queue Management</h3>
+          <p>Automatic player matching based on wait time and play history. No more manual coordination.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <h3>Real-Time Updates</h3>
+          <p>Live court status, queue changes, and game notifications keep everyone informed.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3>Tournament Tracking</h3>
+          <p>Built-in leaderboards and match history for competitive play and league management.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🎨</div>
+          <h3>Custom Branding</h3>
+          <p>Personalize themes and colors to match your club's identity and brand.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works -->
+  <section class="how-it-works">
+    <div class="wrap">
+      <h2 class="section-title">How It Works</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-number">1</div>
+          <h3>Players Join Queue</h3>
+          <p>Quick check-in with name or QR code</p>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step">
+          <div class="step-number">2</div>
+          <h3>Auto Matchmaking</h3>
+          <p>Smart algorithm creates balanced games</p>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step">
+          <div class="step-number">3</div>
+          <h3>Play & Track</h3>
+          <p>Real-time scoring and leaderboards</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA Section -->
+  <section class="cta">
+    <div class="wrap">
+      <h2>Ready to Streamline Your Courts?</h2>
+      <p>Join clubs already using Pickle Flow to manage their games.</p>
+      <a href="{{ url_for('login') }}" class="btn-large">Sign In Now</a>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <div class="brand">
+            <span class="ball"></span>
+            <h1>Pickle Flow</h1>
+          </div>
+          <p>Built for pickleball communities.</p>
+        </div>
+        <div class="footer-links">
+          <a href="#features">Features</a>
+          <a href="{{ url_for('login') }}">Sign In</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2024 Pickle Flow. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

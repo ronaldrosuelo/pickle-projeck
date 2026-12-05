@@ -1,0 +1,65 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Clubs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Club Management</h1>
+    <p class="page-subtitle">{{ clubs|length }} registered clubs</p>
+  </div>
+  <a href="{{ url_for('admin_create_club') }}" class="btn btn-primary">
+    ➕ Create Club
+  </a>
+</div>
+
+<div class="table-card">
+  <div class="table-header">
+    <h2 class="table-title">All Clubs</h2>
+  </div>
+  
+  {% if clubs %}
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Club Name</th>
+          <th>Slug</th>
+          <th>Theme</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for club in clubs %}
+          <tr>
+            <td><strong>{{ club.name }}</strong></td>
+            <td><code style="background: rgba(255,255,255,0.08); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.85rem;">{{ club.slug }}</code></td>
+            <td>
+              {% if club.theme %}
+                <span class="color-swatch" style="background: {{ club.theme.primary_color or '#7dd3fc' }};"></span>
+                <span class="color-swatch" style="background: {{ club.theme.secondary_color or '#c4b5fd' }};"></span>
+                <span class="color-swatch" style="background: {{ club.theme.background or '#1e1b4b' }};"></span>
+              {% else %}
+                <span style="color: rgba(255,255,255,0.4);">Default</span>
+              {% endif %}
+            </td>
+            <td style="color: rgba(255,255,255,0.6); font-size: 0.85rem;">
+              {{ club.created_at[:10] }}
+            </td>
+            <td>
+              <a href="{{ url_for('admin_edit_club', club_id=club.id) }}" class="btn btn-ghost btn-sm">Edit Theme</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon">🏢</div>
+      <h3>No clubs yet</h3>
+      <p>Create your first club to get started.</p>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

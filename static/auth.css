@@ -1,0 +1,243 @@
+/* =============================================
+   Pickle Flow — Auth Pages (Login, Reset Password)
+   ============================================= */
+
+:root {
+  --primary: #7dd3fc;
+  --secondary: #c4b5fd;
+  --dark: #0f0d2b;
+  --error: #ef4444;
+  --success: #10b981;
+  --white: #ffffff;
+  --white-70: rgba(255,255,255,0.7);
+  --white-10: rgba(255,255,255,0.1);
+  --glass-border: rgba(255,255,255,0.18);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { height: 100%; }
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(60rem 50rem at 15% -10%, #5b21b6 0%, transparent 55%),
+    radial-gradient(50rem 45rem at 95% 10%, #0369a1 0%, transparent 55%),
+    radial-gradient(55rem 50rem at 85% 100%, #7c3aed 0%, transparent 55%),
+    radial-gradient(50rem 40rem at 5% 95%, #1d4ed8 0%, transparent 50%),
+    var(--dark);
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  color: var(--white);
+}
+
+/* ── Auth Container ── */
+.auth-container {
+  width: 100%;
+  max-width: 420px;
+}
+
+.auth-card {
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  padding: 2.5rem;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+}
+
+/* ── Brand Link ── */
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+  text-decoration: none;
+  color: var(--white);
+  font-weight: 800;
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+  transition: opacity 0.2s;
+}
+
+.auth-brand:hover {
+  opacity: 0.85;
+}
+
+.ball {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 35%, rgba(100,20,0,0.5) 0 0.1rem, transparent 0.12rem),
+    radial-gradient(circle at 65% 30%, rgba(100,20,0,0.5) 0 0.1rem, transparent 0.12rem),
+    radial-gradient(circle at 50% 65%, rgba(100,20,0,0.5) 0 0.1rem, transparent 0.12rem),
+    linear-gradient(135deg, #fbbf24, #f59e0b);
+  box-shadow: 0 4px 14px rgba(251,191,36,0.45);
+}
+
+/* ── Headings ── */
+h2 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.5rem;
+}
+
+.subtitle {
+  color: var(--white-70);
+  font-size: 0.95rem;
+  margin-bottom: 2rem;
+  line-height: 1.5;
+}
+
+/* ── Alerts ── */
+.alert {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.alert-error {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #fca5a5;
+}
+
+.alert-success {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #6ee7b7;
+}
+
+/* ── Form ── */
+.auth-form {
+  margin-bottom: 1.5rem;
+}
+
+.form-group {
+  margin-bottom: 1.25rem;
+}
+
+label {
+  display: block;
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+input[type="email"],
+input[type="password"] {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255,255,255,0.08);
+  color: var(--white);
+  font-size: 0.95rem;
+  font-family: inherit;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+input::placeholder {
+  color: rgba(255,255,255,0.4);
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: rgba(255,255,255,0.12);
+  box-shadow: 0 0 0 3px rgba(125,211,252,0.15);
+}
+
+/* ── Form Options (checkbox + link) ── */
+.form-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--white-70);
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox input[type="checkbox"] {
+  width: auto;
+  cursor: pointer;
+}
+
+.link {
+  color: var(--primary);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.link:hover {
+  color: var(--white);
+}
+
+/* ── Submit Button ── */
+.btn-submit {
+  width: 100%;
+  padding: 1rem;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: var(--dark);
+  font-weight: 700;
+  font-size: 1rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
+  box-shadow: 0 6px 20px rgba(125,211,252,0.3);
+}
+
+.btn-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(125,211,252,0.45);
+}
+
+.btn-submit:active {
+  transform: translateY(0);
+}
+
+/* ── Footer Note ── */
+.footer-note {
+  text-align: center;
+  color: rgba(255,255,255,0.5);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.footer-note .link {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.footer-note .link:hover {
+  text-decoration: underline;
+}
+
+/* ── Responsive ── */
+@media (max-width: 480px) {
+  body { padding: 1rem; }
+  .auth-card { padding: 2rem 1.5rem; }
+  h2 { font-size: 1.5rem; }
+  .form-options { flex-direction: column; gap: 0.75rem; align-items: flex-start; }
+}

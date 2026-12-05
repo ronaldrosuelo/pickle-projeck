@@ -5,13 +5,23 @@ import re
 import io
 import base64
 import requests
+import os
 from bs4 import BeautifulSoup
 from itertools import combinations, count
 from threading import Lock
-from flask import Flask, jsonify, render_template, render_template_string, request, Response
+from flask import Flask, jsonify, render_template, render_template_string, request, Response, session, redirect, url_for, flash
 from queue import Queue, Empty
+from dotenv import load_dotenv
+
+# Auth imports
+from auth.supabase_auth import sign_in, sign_out, get_user_profile, create_user_as_admin
+from auth.decorators import login_required, admin_required
+from config.supabase import supabase, supabase_admin
+
+load_dotenv()
 
 app = Flask(__name__)
+app.secret_key = os.getenv('SECRET_KEY', 'dev-secret-key-change-in-prod')
 
 PLAYERS_PER_GAME = 4
 MATCH_WINDOW = 12
@@ -418,14 +428,64 @@ def error(message, code=409):
     return jsonify(error=message), code
 
 
-@app.get("/")
-def index():
+@app.get("/old-index")
+def old_index():
+    """Old index route - now protected under /<club_slug>/app"""
     return render_template("index.html")
 
 
 @app.get("/tournament")
 def tournament():
     return render_template("tournament.html")
+
+
+@app.get("/tournament-tv")
+def tournament_tv():
+    return render_template("tournament_tv.html", club_theme=None)
+
+
+@app.get("/<club_slug>/tournament-tv")
+def tournament_tv_club(club_slug):
+    """Club-specific tournament TV view."""
+    club_theme = {
+        'primary_color': '#7dd3fc',
+        'secondary_color': '#c4b5fd',
+        'background': '#1e1b4b',
+        'name': club_slug,
+    }
+    try:
+        club_res = supabase_admin.table('clubs').select('name, theme').eq('slug', club_slug).single().execute()
+        if club_res.data:
+            theme = club_res.data.get('theme') or {}
+            club_theme['primary_color']   = theme.get('primary_color', club_theme['primary_color'])
+            club_theme['secondary_color'] = theme.get('secondary_color', club_theme['secondary_color'])
+            club_theme['background']      = theme.get('background', club_theme['background'])
+            club_theme['name']            = club_res.data.get('name', club_slug)
+    except Exception:
+        pass
+    return render_template("tournament_tv.html", club_theme=club_theme)
+
+
+@app.get("/<club_slug>/tournament")
+def tournament_club(club_slug):
+    """Club-specific tournament page with theme applied."""
+    club_theme = {
+        'primary_color': '#7dd3fc',
+        'secondary_color': '#c4b5fd',
+        'background': '#1e1b4b',
+        'name': club_slug,
+    }
+    try:
+        club_res = supabase_admin.table('clubs').select('name, theme').eq('slug', club_slug).single().execute()
+        if club_res.data:
+            theme = club_res.data.get('theme') or {}
+            club_theme['primary_color']   = theme.get('primary_color', club_theme['primary_color'])
+            club_theme['secondary_color'] = theme.get('secondary_color', club_theme['secondary_color'])
+            club_theme['background']      = theme.get('background', club_theme['background'])
+            club_theme['name']            = club_res.data.get('name', club_slug)
+    except Exception:
+        pass
+    return render_template("tournament.html", club_theme=club_theme)
 
 
 # GLASSMORPHISM MAIN INDEX TEMPLATE
@@ -1720,6 +1780,38 @@ def tv_display():
     return render_template("tv.html", results=sorted_results)
 
 
+@app.get("/<club_slug>/tv")
+def tv_display_club(club_slug):
+    """Club-specific TV view with club theme applied."""
+    with lock:
+        sorted_results = sorted(
+            [{"name": name.capitalize(), "w": stats["w"], "l": stats["l"],
+              "pts": stats.get("pts", 0)} for name, stats in results.items()],
+            key=lambda x: (x["pts"], x["w"], -x["l"]),
+            reverse=True
+        )
+    # Fetch club theme
+    club_theme = {
+        'primary_color': '#7dd3fc',
+        'secondary_color': '#c4b5fd',
+        'background': '#1e1b4b',
+        'logo_url': None,
+        'name': club_slug,
+    }
+    try:
+        club_res = supabase_admin.table('clubs').select('name, theme').eq('slug', club_slug).single().execute()
+        if club_res.data:
+            theme = club_res.data.get('theme') or {}
+            club_theme['primary_color']   = theme.get('primary_color', club_theme['primary_color'])
+            club_theme['secondary_color'] = theme.get('secondary_color', club_theme['secondary_color'])
+            club_theme['background']      = theme.get('background', club_theme['background'])
+            club_theme['logo_url']        = theme.get('logo_url')
+            club_theme['name']            = club_res.data.get('name', club_slug)
+    except Exception:
+        pass
+    return render_template("tv.html", results=sorted_results, club_theme=club_theme)
+
+
 def _apply_game(g, sign):
     """Add (sign=+1) or remove (sign=-1) one game's effect on results (w/l/pts)."""
     d = g["score1"] - g["score2"]          # team1 = winners as stored
@@ -1963,10 +2055,530 @@ def manifest():
     })
 
 
-@app.get("/checkin")
-def checkin_page():
-    """Mobile-friendly self check-in page for players after scanning the QR code."""
-    return render_template("checkin.html")
+# =============================================
+# LANDING & AUTH ROUTES
+# =============================================
+
+@app.route('/')
+def landing():
+    """Public landing page."""
+    if 'user' in session:
+        user = session['user']
+        if user.get('role') in ('admin', 'super_admin'):
+            return redirect(url_for('admin_dashboard'))
+        return redirect(url_for('app_index', club_slug=user['club_slug']))
+    return render_template('landing.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    """User login."""
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip()
+        password = request.form.get('password', '')
+
+        try:
+            print(f"[LOGIN] Attempting login for: {email}")
+            response = sign_in(email, password)
+            print(f"[LOGIN] Sign-in successful, user ID: {response.user.id}")
+            
+            profile = get_user_profile(response.user.id)
+            print(f"[LOGIN] Profile retrieved: {profile}")
+
+            if not profile:
+                print(f"[LOGIN] ERROR: No profile found for user {response.user.id}")
+                flash('User profile not found. Contact your administrator.', 'error')
+                return render_template('login.html')
+
+            session['user'] = {
+                'id': response.user.id,
+                'email': response.user.email,
+                'role': profile['role'],
+                'club_id': profile.get('club_id'),
+                'club_slug': profile['club']['slug'] if profile.get('club') else None,
+                'display_name': profile.get('display_name'),
+            }
+            session['access_token'] = response.session.access_token
+            print(f"[LOGIN] Session set: role={profile['role']}, club_slug={session['user']['club_slug']}")
+
+            if profile['role'] in ('admin', 'super_admin'):
+                print(f"[LOGIN] Redirecting to admin dashboard")
+                return redirect(url_for('admin_dashboard'))
+            elif profile.get('club') and profile['club'].get('slug'):
+                print(f"[LOGIN] Redirecting to app: /{profile['club']['slug']}/app")
+                return redirect(url_for('app_index', club_slug=profile['club']['slug']))
+            else:
+                print(f"[LOGIN] ERROR: No club assigned")
+                flash('No club assigned. Contact your administrator.', 'error')
+                return redirect(url_for('logout'))
+
+        except Exception as e:
+            print(f"[LOGIN] ERROR: {e}")
+            import traceback
+            traceback.print_exc()
+            flash('Invalid email or password.', 'error')
+            return render_template('login.html')
+
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    """User logout."""
+    if 'access_token' in session:
+        try:
+            sign_out(session['access_token'])
+        except Exception:
+            pass
+    session.clear()
+    flash('You have been signed out successfully.', 'success')
+    return redirect(url_for('landing'))
+
+@app.route('/debug-session')
+def debug_session():
+    """Debug route to check current session."""
+    import json
+    return f"<pre>{json.dumps(dict(session), indent=2, default=str)}</pre>"
+
+@app.route('/reset-password', methods=['GET', 'POST'])
+def reset_password():
+    """Password reset request."""
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip()
+        try:
+            from auth.supabase_auth import reset_password_request
+            reset_password_request(email)
+            flash('If that email exists, we sent a password reset link.', 'success')
+        except Exception:
+            flash('Unable to process request. Try again later.', 'error')
+        return redirect(url_for('login'))
+    return render_template('reset_password.html')
+
+# =============================================
+# MAIN APP (CLUB-SPECIFIC, PROTECTED)
+# =============================================
+
+@app.route('/<club_slug>/app')
+@login_required
+def app_index(club_slug):
+    """Main Pickle Flow app — protected, club-specific."""
+    user = session.get('user')
+    if user['club_slug'] != club_slug and user['role'] not in ('admin', 'super_admin'):
+        flash('Access denied to this club.', 'error')
+        return redirect(url_for('app_index', club_slug=user['club_slug']))
+
+    # Fetch club theme from database
+    club_theme = {
+        'primary_color': '#7dd3fc',
+        'secondary_color': '#c4b5fd',
+        'background': '#1e1b4b',
+        'logo_url': None,
+        'name': club_slug,
+    }
+    try:
+        club_res = supabase_admin.table('clubs').select('name, theme').eq('slug', club_slug).single().execute()
+        if club_res.data:
+            theme = club_res.data.get('theme') or {}
+            club_theme['primary_color']   = theme.get('primary_color', club_theme['primary_color'])
+            club_theme['secondary_color'] = theme.get('secondary_color', club_theme['secondary_color'])
+            club_theme['background']      = theme.get('background', club_theme['background'])
+            club_theme['logo_url']        = theme.get('logo_url')
+            club_theme['name']            = club_res.data.get('name', club_slug)
+    except Exception:
+        pass  # Use defaults if fetch fails
+
+    return render_template('index.html', club_theme=club_theme, club_slug=club_slug)
+
+# =============================================
+# ADMIN ROUTES
+# =============================================
+
+@app.route('/admin')
+@admin_required
+def admin_dashboard():
+    """Admin dashboard."""
+    try:
+        users_res = supabase_admin.table('user_profiles').select('id', count='exact').execute()
+        clubs_res = supabase_admin.table('clubs').select('id', count='exact').execute()
+        logs_res  = supabase_admin.table('audit_logs').select('id', count='exact').execute()
+
+        # Get recent password changes
+        recent_pw = supabase_admin.table('audit_logs') \
+            .select('*') \
+            .eq('action', 'password_changed') \
+            .order('created_at', desc=True) \
+            .limit(5) \
+            .execute()
+
+        # Manually fetch related user and club data
+        enriched_logs = []
+        for log in (recent_pw.data or []):
+            enriched = dict(log)
+            
+            # Fetch user display name
+            if log.get('user_id'):
+                user_res = supabase_admin.table('user_profiles') \
+                    .select('display_name') \
+                    .eq('id', log['user_id']) \
+                    .single() \
+                    .execute()
+                enriched['user_display_name'] = user_res.data.get('display_name') if user_res.data else None
+            
+            # Fetch club name
+            if log.get('club_id'):
+                club_res = supabase_admin.table('clubs') \
+                    .select('name') \
+                    .eq('id', log['club_id']) \
+                    .single() \
+                    .execute()
+                enriched['club_name'] = club_res.data.get('name') if club_res.data else None
+            
+            enriched_logs.append(enriched)
+
+        return render_template('admin/dashboard.html',
+                               total_users=users_res.count or 0,
+                               total_clubs=clubs_res.count or 0,
+                               total_logs=logs_res.count or 0,
+                               recent_password_changes=enriched_logs)
+    except Exception as e:
+        return f"<h1>Admin Dashboard Error</h1><pre>{e}</pre>", 500
+
+@app.route('/admin/users')
+@admin_required
+def admin_users():
+    """List all users."""
+    try:
+        users_res = supabase_admin.table('user_profiles') \
+            .select('*') \
+            .order('created_at', desc=True) \
+            .execute()
+
+        # Manually enrich with club data
+        enriched_users = []
+        for user in (users_res.data or []):
+            enriched = dict(user)
+            if user.get('club_id'):
+                try:
+                    club_res = supabase_admin.table('clubs') \
+                        .select('name, slug') \
+                        .eq('id', user['club_id']) \
+                        .single() \
+                        .execute()
+                    enriched['club_name'] = club_res.data.get('name') if club_res.data else None
+                    enriched['club_slug'] = club_res.data.get('slug') if club_res.data else None
+                except Exception:
+                    enriched['club_name'] = None
+                    enriched['club_slug'] = None
+            enriched_users.append(enriched)
+
+        return render_template('admin/users.html', users=enriched_users)
+    except Exception as e:
+        return f"<h1>Users Error</h1><pre>{e}</pre>", 500
+
+@app.route('/admin/users/create', methods=['GET', 'POST'])
+@admin_required
+def admin_create_user():
+    """Create a new user (admin-only)."""
+    if request.method == 'POST':
+        email        = request.form.get('email', '').strip()
+        password     = request.form.get('password', '')
+        display_name = request.form.get('display_name', '').strip()
+        club_id      = request.form.get('club_id', '').strip()
+        role         = request.form.get('role', 'user')
+
+        try:
+            create_user_as_admin(email, password, display_name, club_id, role)
+            flash(f'User "{display_name}" created successfully.', 'success')
+            return redirect(url_for('admin_users'))
+        except Exception as e:
+            flash(f'Error creating user: {e}', 'error')
+
+    clubs_res = supabase_admin.table('clubs').select('*').order('name').execute()
+    return render_template('admin/create_user.html', clubs=clubs_res.data or [])
+
+
+@app.route('/admin/users/<user_id>/edit', methods=['GET', 'POST'])
+@admin_required
+def admin_edit_user(user_id):
+    """Edit a user's club assignment, role, and display name."""
+    user_res = supabase_admin.table('user_profiles').select('*').eq('id', user_id).single().execute()
+    if not user_res.data:
+        flash('User not found.', 'error')
+        return redirect(url_for('admin_users'))
+
+    user = dict(user_res.data)
+
+    # Enrich with current club info
+    if user.get('club_id'):
+        try:
+            club_res = supabase_admin.table('clubs').select('name, slug').eq('id', user['club_id']).single().execute()
+            user['club_slug'] = club_res.data.get('slug') if club_res.data else None
+        except Exception:
+            user['club_slug'] = None
+
+    if request.method == 'POST':
+        display_name = request.form.get('display_name', '').strip()
+        club_id      = request.form.get('club_id', '').strip() or None
+        role         = request.form.get('role', 'user')
+
+        try:
+            supabase_admin.table('user_profiles').update({
+                'display_name': display_name,
+                'club_id': club_id,
+                'role': role,
+            }).eq('id', user_id).execute()
+
+            from auth.supabase_auth import log_audit
+            log_audit(
+                user_id=session['user']['id'],
+                action='user_updated',
+                details={
+                    'target_user_id': user_id,
+                    'display_name': display_name,
+                    'club_id': club_id,
+                    'role': role,
+                }
+            )
+            flash(f'User "{display_name}" updated successfully!', 'success')
+            return redirect(url_for('admin_users'))
+        except Exception as e:
+            flash(f'Error updating user: {e}', 'error')
+
+    clubs_res = supabase_admin.table('clubs').select('*').order('name').execute()
+    return render_template('admin/edit_user.html', user=user, clubs=clubs_res.data or [])
+
+@app.route('/admin/clubs')
+@admin_required
+def admin_clubs():
+    """List all clubs."""
+    clubs_res = supabase_admin.table('clubs').select('*').order('name').execute()
+    return render_template('admin/clubs.html', clubs=clubs_res.data or [])
+
+
+@app.route('/admin/clubs/create', methods=['GET', 'POST'])
+@admin_required
+def admin_create_club():
+    """Create a new club."""
+    if request.method == 'POST':
+        name           = request.form.get('name', '').strip()
+        slug           = request.form.get('slug', '').strip()
+        primary_color  = request.form.get('primary_color', '#7dd3fc')
+        secondary_color = request.form.get('secondary_color', '#c4b5fd')
+        background     = request.form.get('background', '#1e1b4b')
+        logo_url       = request.form.get('logo_url', '').strip() or None
+        logo_file_data = request.form.get('logo_file_data', '').strip()
+        logo_file_name = request.form.get('logo_file_name', '').strip()
+
+        if not name or not slug:
+            flash('Club name and slug are required.', 'error')
+            return render_template('admin/create_club.html')
+
+        # Check slug is unique
+        existing = supabase_admin.table('clubs').select('id').eq('slug', slug).execute()
+        if existing.data:
+            flash(f'Slug "{slug}" is already taken. Choose another.', 'error')
+            return render_template('admin/create_club.html')
+
+        try:
+            result = supabase_admin.table('clubs').insert({
+                'name': name,
+                'slug': slug,
+                'theme': {
+                    'primary_color': primary_color,
+                    'secondary_color': secondary_color,
+                    'background': background,
+                    'logo_url': logo_url,
+                }
+            }).execute()
+
+            new_club = result.data[0]
+            new_club_id = new_club['id']
+
+            # Handle logo upload after club is created (need club ID for path)
+            if logo_file_data and logo_file_name:
+                try:
+                    import base64, mimetypes, requests as _requests, os as _os
+                    if ',' in logo_file_data:
+                        _, b64data = logo_file_data.split(',', 1)
+                    else:
+                        b64data = logo_file_data
+                    file_bytes = base64.b64decode(b64data)
+                    ext = logo_file_name.rsplit('.', 1)[-1].lower()
+                    content_type = mimetypes.types_map.get(f'.{ext}', 'image/png')
+                    file_path = f"{new_club_id}/{logo_file_name}"
+                    supabase_url = _os.getenv('SUPABASE_URL')
+                    service_key  = _os.getenv('SUPABASE_SERVICE_KEY')
+
+                    upload_resp = _requests.post(
+                        f"{supabase_url}/storage/v1/object/club-logos/{file_path}",
+                        data=file_bytes,
+                        headers={
+                            'apikey': service_key,
+                            'Authorization': f'Bearer {service_key}',
+                            'Content-Type': content_type,
+                            'x-upsert': 'true',
+                        },
+                        timeout=30,
+                    )
+                    if upload_resp.status_code in (200, 201):
+                        logo_url = f"{supabase_url}/storage/v1/object/public/club-logos/{file_path}"
+                        # Update the club with the logo URL
+                        supabase_admin.table('clubs').update({
+                            'theme': {
+                                'primary_color': primary_color,
+                                'secondary_color': secondary_color,
+                                'background': background,
+                                'logo_url': logo_url,
+                            }
+                        }).eq('id', new_club_id).execute()
+                except Exception as e:
+                    flash(f'Logo upload error: {e}', 'error')
+            from auth.supabase_auth import log_audit
+            log_audit(
+                user_id=session['user']['id'],
+                club_id=new_club_id,
+                action='club_created',
+                details={'name': name, 'slug': slug}
+            )
+            flash(f'Club "{name}" created successfully!', 'success')
+            return redirect(url_for('admin_clubs'))
+        except Exception as e:
+            flash(f'Error creating club: {e}', 'error')
+
+    return render_template('admin/create_club.html')
+
+
+@app.route('/admin/clubs/<club_id>/edit', methods=['GET', 'POST'])
+@admin_required
+def admin_edit_club(club_id):
+    """Edit club name and theme."""
+    club_res = supabase_admin.table('clubs').select('*').eq('id', club_id).single().execute()
+    if not club_res.data:
+        flash('Club not found.', 'error')
+        return redirect(url_for('admin_clubs'))
+
+    club = club_res.data
+
+    if request.method == 'POST':
+        name            = request.form.get('name', '').strip()
+        primary_color   = request.form.get('primary_color', '#7dd3fc')
+        secondary_color = request.form.get('secondary_color', '#c4b5fd')
+        background      = request.form.get('background', '#1e1b4b')
+        logo_url        = request.form.get('logo_url', '').strip() or None
+        logo_file_data  = request.form.get('logo_file_data', '').strip()
+        logo_file_name  = request.form.get('logo_file_name', '').strip()
+
+        if not name:
+            flash('Club name is required.', 'error')
+            return render_template('admin/edit_club.html', club=club)
+
+        # Handle logo upload if new file provided
+        if logo_file_data and logo_file_name:
+            try:
+                import base64, mimetypes, requests as _requests, os as _os
+                # Strip data URL prefix (data:image/png;base64,...)
+                if ',' in logo_file_data:
+                    header, b64data = logo_file_data.split(',', 1)
+                else:
+                    b64data = logo_file_data
+                file_bytes = base64.b64decode(b64data)
+
+                # Determine content type
+                ext = logo_file_name.rsplit('.', 1)[-1].lower()
+                content_type = mimetypes.types_map.get(f'.{ext}', 'image/png')
+
+                # Upload to Supabase Storage
+                file_path = f"{club_id}/{logo_file_name}"
+                supabase_url = _os.getenv('SUPABASE_URL')
+                service_key  = _os.getenv('SUPABASE_SERVICE_KEY')
+
+                upload_resp = _requests.post(
+                    f"{supabase_url}/storage/v1/object/club-logos/{file_path}",
+                    data=file_bytes,
+                    headers={
+                        'apikey': service_key,
+                        'Authorization': f'Bearer {service_key}',
+                        'Content-Type': content_type,
+                        'x-upsert': 'true',
+                    },
+                    timeout=30,
+                )
+                if upload_resp.status_code in (200, 201):
+                    logo_url = f"{supabase_url}/storage/v1/object/public/club-logos/{file_path}"
+                else:
+                    flash(f'Logo upload failed: {upload_resp.text}', 'error')
+            except Exception as e:
+                flash(f'Logo upload error: {e}', 'error')
+
+        try:
+            supabase_admin.table('clubs').update({
+                'name': name,
+                'theme': {
+                    'primary_color': primary_color,
+                    'secondary_color': secondary_color,
+                    'background': background,
+                    'logo_url': logo_url,
+                }
+            }).eq('id', club_id).execute()
+
+            from auth.supabase_auth import log_audit
+            log_audit(
+                user_id=session['user']['id'],
+                club_id=club_id,
+                action='club_theme_updated',
+                details={
+                    'name': name,
+                    'primary_color': primary_color,
+                    'secondary_color': secondary_color,
+                    'background': background,
+                }
+            )
+            flash(f'Club "{name}" updated successfully!', 'success')
+            return redirect(url_for('admin_clubs'))
+        except Exception as e:
+            flash(f'Error updating club: {e}', 'error')
+
+    return render_template('admin/edit_club.html', club=club)
+
+@app.route('/admin/audit-logs')
+@admin_required
+def admin_audit_logs():
+    """View audit logs with filters."""
+    club_id = request.args.get('club_id')
+    action  = request.args.get('action')
+
+    query = supabase_admin.table('audit_logs') \
+        .select('*')
+
+    if club_id:
+        query = query.eq('club_id', club_id)
+    if action:
+        query = query.eq('action', action)
+
+    logs_res  = query.order('created_at', desc=True).limit(100).execute()
+    clubs_res = supabase_admin.table('clubs').select('*').order('name').execute()
+
+    # Manually enrich logs with user display_name and club name
+    enriched_logs = []
+    for log in (logs_res.data or []):
+        enriched = dict(log)
+        if log.get('user_id'):
+            try:
+                u = supabase_admin.table('user_profiles').select('display_name').eq('id', log['user_id']).single().execute()
+                enriched['user_display_name'] = u.data.get('display_name') if u.data else None
+            except Exception:
+                enriched['user_display_name'] = None
+        if log.get('club_id'):
+            try:
+                c = supabase_admin.table('clubs').select('name').eq('id', log['club_id']).single().execute()
+                enriched['club_name'] = c.data.get('name') if c.data else None
+            except Exception:
+                enriched['club_name'] = None
+        enriched_logs.append(enriched)
+
+    return render_template('admin/audit_logs.html',
+                           logs=enriched_logs,
+                           clubs=clubs_res.data or [],
+                           selected_club=club_id,
+                           selected_action=action)
 
 
 if __name__ == "__main__":

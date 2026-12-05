@@ -16,6 +16,90 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% if club_theme %}
+  <style>
+    /* ── Club Theme Override ── */
+    :root {
+      --club-primary:   {{ club_theme.primary_color }};
+      --club-secondary: {{ club_theme.secondary_color }};
+      --club-bg:        {{ club_theme.background }};
+      /* Override the existing maroon/dark variables */
+      --maroon:         {{ club_theme.background }};
+      --maroon-dark:    {{ club_theme.background }};
+      --maroon-mid:     {{ club_theme.background }};
+      --lime:           {{ club_theme.primary_color }};
+      --lime-dark:      {{ club_theme.primary_color }};
+      --lime-light:     {{ club_theme.secondary_color }};
+    }
+    /* Topbar background */
+    .bento-topbar {
+      background: color-mix(in srgb, {{ club_theme.background }} 95%, black) !important;
+      border-color: {{ club_theme.background }} !important;
+    }
+    /* Page background — tinted with club background color */
+    body {
+      background-color: color-mix(in srgb, {{ club_theme.background }} 12%, #e9ede1) !important;
+    }
+    /* Button hovers based on primary color */
+    button:not([disabled]):hover,
+    .quiet:hover {
+      background: color-mix(in srgb, {{ club_theme.primary_color }} 20%, transparent) !important;
+      border-color: {{ club_theme.primary_color }} !important;
+      color: color-mix(in srgb, {{ club_theme.primary_color }} 90%, black) !important;
+    }
+    /* Join queue button hover */
+    #join-form button[type="submit"]:hover {
+      background: color-mix(in srgb, {{ club_theme.primary_color }} 85%, black) !important;
+      transform: translateY(-1px);
+    }
+    /* Auto-fill / court buttons hover */
+    .tile button:not([disabled]):hover {
+      background: color-mix(in srgb, {{ club_theme.primary_color }} 25%, transparent) !important;
+      border-color: {{ club_theme.primary_color }} !important;
+    }
+    /* Check In button hover in waiting list */
+    .checkin-btn:hover, button[data-checkin]:hover {
+      background: {{ club_theme.primary_color }} !important;
+      color: color-mix(in srgb, {{ club_theme.background }} 95%, black) !important;
+    }
+    /* Nav tab hover */
+    #nav-tournament:hover {
+      background: color-mix(in srgb, {{ club_theme.primary_color }} 15%, var(--beige)) !important;
+    }
+    /* Search input focus */
+    input:focus, select:focus {
+      outline-color: {{ club_theme.primary_color }} !important;
+      border-color: {{ club_theme.primary_color }} !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, {{ club_theme.primary_color }} 30%, transparent) !important;
+    }
+    /* Join queue / primary buttons */
+    #join-form button[type="submit"] {
+      background: linear-gradient(180deg, {{ club_theme.primary_color }}, color-mix(in srgb, {{ club_theme.primary_color }} 80%, black)) !important;
+      border-color: color-mix(in srgb, {{ club_theme.primary_color }} 70%, black) !important;
+      color: #fff !important;
+    }
+    /* Active nav tab */
+    #nav-queue {
+      background: {{ club_theme.primary_color }} !important;
+      color: #fff !important;
+    }
+    /* Auto-fill all decks button */
+    #autofill-all, button.autofill-all {
+      background: {{ club_theme.primary_color }} !important;
+      border-color: color-mix(in srgb, {{ club_theme.primary_color }} 70%, black) !important;
+    }
+    /* Court C1/C2 buttons */
+    .court-send button {
+      background: {{ club_theme.primary_color }} !important;
+    }
+    /* Waiting list checked-in badge */
+    .checkedin-btn {
+      background: color-mix(in srgb, {{ club_theme.primary_color }} 25%, transparent) !important;
+      color: {{ club_theme.primary_color }} !important;
+      border-color: {{ club_theme.primary_color }} !important;
+    }
+  </style>
+  {% endif %}
   <style>
     /* ── Bento Grid Layout ── */
     html, body { margin: 0; min-height: 100vh; }
@@ -224,7 +308,7 @@
     <div class="topbar-row1">
       <div class="brand">
         <span class="ball" aria-hidden="true"></span>
-        <h1>Pickle Flow</h1>
+        <h1>{{ club_theme.name if club_theme else 'Pickle Flow' }}</h1>
       </div>
       <div style="flex:1"></div>
       <div class="topbar-actions">
@@ -235,8 +319,26 @@
         </form>
         <button class="quiet" type="button" onclick="window.open('/api/report-page','_blank')">Export PDF</button>
         <button class="quiet" type="button" id="matches-btn">Recent matches</button>
-        <button class="quiet" type="button" onclick="window.open('/tv','_blank')">TV view</button>
+        <button class="quiet" type="button" onclick="window.open('/{{ club_slug }}/tv','_blank')">TV view</button>
         <button class="quiet" type="button" id="reset-btn">↺ Reset</button>
+        {% if session.get('user') %}
+          <span style="
+            font: 500 0.8rem var(--font);
+            color: var(--ink-muted);
+            padding: 0 0.25rem;
+            white-space: nowrap;
+          ">👤 {{ session['user'].get('display_name') or session['user'].get('email', '') }}</span>
+          <a href="{{ url_for('logout') }}" style="
+            font: 600 0.82rem var(--font);
+            color: white;
+            text-decoration: none;
+            padding: 0.35rem 0.85rem;
+            background: var(--maroon);
+            border: 1.5px solid var(--maroon);
+            border-radius: 6px;
+            white-space: nowrap;
+          ">Sign out</a>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -524,7 +626,7 @@
 
   <!-- ── Tournament page (iframe) ── -->
   <div id="page-tournament" style="display:none; flex:1; min-height:0;">
-    <iframe src="/tournament" style="
+    <iframe src="/{{ club_slug }}/tournament" style="
       width: 100%; height: calc(100vh - 120px);
       border: none; border-radius: 12px;
       background: transparent;
